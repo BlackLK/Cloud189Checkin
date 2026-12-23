@@ -17,10 +17,10 @@ jobs:
         run: sleep $((RANDOM % 301))
 
       - name: 🔌 Check out code
-        uses: actions/checkout@main
+        uses: actions/checkout@v4
 
       - name: 🔨 Setup Node.js environment
-        uses: actions/setup-node@main
+        uses: actions/setup-node@v4
         with:
           node-version: 18
           cache: npm
@@ -38,19 +38,26 @@ jobs:
           key: cloud189-token-${{ hashFiles('.token/*.json') }}
           restore-keys: cloud189-token-
 
-      - name: 🔧 Init secrets
-        uses: shine1594/secrets-to-env-action@master
-        with:
-          secrets: ${{ toJSON(secrets) }}
-          secrets_env: production
-          prefix_prod: ""
-          file_name_prod: .env
+      - name: 🔧 Init .env from secrets
+        env:
+          TY_ACCOUNTS: ${{ secrets.TY_ACCOUNTS }}
+          SENDKEY: ${{ secrets.SENDKEY }}
+        run: |
+          umask 077
+          : > .env
+          if [ -n "$TY_ACCOUNTS" ]; then
+            printf 'TY_ACCOUNTS=%s\n' "$TY_ACCOUNTS" >> .env
+          fi
+          if [ -n "$SENDKEY" ]; then
+            printf 'SENDKEY=%s\n' "$SENDKEY" >> .env
+          fi
+          echo "已写入字段: $(cut -d= -f1 .env | tr '\n' ' ')"
 
       - name: 📡 Init dependencies
         run: npm install
 
       - name: 🚀 Run
-        uses: nick-fields/retry@master
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 30
           max_attempts: 3
@@ -80,7 +87,7 @@ jobs:
           git push
 
       - name: 🎉 Delete old workflow run
-        uses: Mattraks/delete-workflow-runs@main
+        uses: Mattraks/delete-workflow-runs@v2.1.1
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
